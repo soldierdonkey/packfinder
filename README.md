@@ -46,4 +46,4 @@ Set `curseforge_project_id` in `gradle.properties` first and bump `mod_version`.
 
 ## Credits and license
 
-Made by **soldierdonkey2** for the Winterheart modpack. License: **All Rights Reserved**.
+Made by **soldierdonkey2** for the Winterheart modpack. License: **[MIT](LICENSE)**.
