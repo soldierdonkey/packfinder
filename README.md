@@ -1,6 +1,6 @@
 # PackFinder
 
-**An add-on for the Winterheart modpack.** Loads every resource pack and datapack in the instance's `resourcepacks/` and `datapacks/` folders, so packs can stay where the CurseForge app installs them.
+**A modpack helper mod.** Loads every resource pack and datapack in the instance's `resourcepacks/` and `datapacks/` folders, so packs can stay where the CurseForge app installs them.
 
 Forge 1.20.1 mod by soldierdonkey2.
 
@@ -46,4 +46,4 @@ Set `curseforge_project_id` in `gradle.properties` first and bump `mod_version`.
 
 ## Credits and license
 
-Made by **soldierdonkey2** for the Winterheart modpack. License: **[MIT](LICENSE)**.
+Made by **soldierdonkey2**. License: **[MIT](LICENSE)**.
