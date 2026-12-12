@@ -24,6 +24,16 @@ Forge 1.20.1 mod by soldierdonkey2.
 
 Entries are file or folder names. Packs that aren't listed load alphabetically, below the listed ones. Changes apply on F3+T or `/reload`.
 
+By default every pack from these folders loads above all other packs (vanilla, mods' own packs, a world's datapacks). To put some of them lower, add an **anchor**: an entry `@<pack id>` naming a pack PackFinder doesn't own. The packs listed before an anchor load directly below that pack. Packs after the last anchor, and unlisted ones, still go on top.
+
+```json
+{ "loadOrder": ["low.zip", "@mod:somemod", "mid", "@fabric", "top.zip"] }
+```
+
+Here `low.zip` loads just below the `mod:somemod` pack, `mid` just below `fabric`, and `top.zip` above everything. Datapack IDs are what `/datapack list` prints, without the `(built-in)` or `(world)` note. If an anchor names no pack, the log warns and lists the available IDs, and the packs before it move on to the next anchor. That's also the way to find resource pack IDs.
+
+PackFinder can't order packs while Paxi is installed: Paxi takes over the same step of pack loading.
+
 ## For developers
 
 ### Building

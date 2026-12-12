@@ -14,18 +14,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Vanilla keeps the saved selection order, which differs between players and worlds; this applies ours instead. */
+/**
+ * Vanilla keeps the saved selection order, which differs between players and worlds; this applies ours instead. A mod
+ * that cancels {@code rebuildSelected} at HEAD (Paxi does) skips this, so the order isn't applied alongside it.
+ */
 @Mixin(PackRepository.class)
 public class PackRepositoryMixin {
     @Shadow @Final private Set<RepositorySource> sources;
+    @Shadow private Map<String, Pack> available;
 
     @Inject(method = "rebuildSelected", at = @At("RETURN"), cancellable = true)
     private void packfinder$applyOrder(Collection<String> ids, CallbackInfoReturnable<List<Pack>> cir) {
         for (RepositorySource source : sources) {
             if (source instanceof FolderPacks folder) {
-                cir.setReturnValue(ImmutableList.copyOf(folder.reorder(cir.getReturnValue())));
+                cir.setReturnValue(ImmutableList.copyOf(folder.reorder(cir.getReturnValue(), available.keySet())));
             }
         }
     }

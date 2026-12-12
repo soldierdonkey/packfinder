@@ -14,20 +14,24 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
-/** Every pack in one folder, as required packs with a fixed order among themselves. */
+/** Every pack in one folder, as required packs placed by the folder's order file ({@link Placement}). */
 public class FolderPacks implements RepositorySource {
     private final Path folder;
     private final Path orderFile;
     private final PackType type;
     private final String idPrefix;
-    /** Pack ids, lowest priority first, as of the last {@link #loadPacks}. */
-    private List<String> ordered = List.of();
+    /** The order file as of the last {@link #loadPacks}. */
+    private Placement placement = Placement.parse(List.of(), Map.of(), message -> { });
+    /** Anchors last reported as unknown, so each change is logged once rather than on every rebuild. */
+    private Set<String> reportedMissing = Set.of();
 
     FolderPacks(Path folder, Path orderFile, PackType type, String idPrefix) {
         this.folder = folder;
@@ -55,21 +59,13 @@ public class FolderPacks implements RepositorySource {
             PackFinder.LOGGER.error("[PackFinder] Can't list {}", folder, e);
         }
 
-        // Listed packs go above unlisted ones, in the listed order.
-        Map<String, Pack> listed = new LinkedHashMap<>();
-        for (String name : readOrder()) {
-            Pack pack = found.remove(name);
-            if (pack != null) {
-                listed.put(name, pack);
-            } else if (!listed.containsKey(name)) {
-                PackFinder.LOGGER.warn("[PackFinder] {} lists {}, which is not a pack in {}", orderFile, name, folder);
-            }
-        }
-        List<Pack> packs = new ArrayList<>(found.values());
-        packs.addAll(listed.values());
-        ordered = packs.stream().map(Pack::getId).toList();
-        packs.forEach(consumer);
-        PackFinder.LOGGER.info("[PackFinder] Found {} packs in {}", packs.size(), folder);
+        Map<String, String> ids = new TreeMap<>();
+        found.forEach((name, pack) -> ids.put(name, pack.getId()));
+        placement = Placement.parse(readOrder(), ids,
+                problem -> PackFinder.LOGGER.warn("[PackFinder] {} {} in {}", orderFile, problem, folder));
+        reportedMissing = Set.of();
+        found.values().forEach(consumer);
+        PackFinder.LOGGER.info("[PackFinder] Found {} packs in {}", found.size(), folder);
     }
 
     private List<String> readOrder() {
@@ -88,21 +84,31 @@ public class FolderPacks implements RepositorySource {
         }
     }
 
-    /** Moves this folder's packs to the top of the selection, in order. */
-    public List<Pack> reorder(List<Pack> selected) {
-        Map<String, Pack> own = new LinkedHashMap<>();
-        List<Pack> result = new ArrayList<>();
-        for (Pack pack : selected) {
-            if (ordered.contains(pack.getId())) {
-                own.put(pack.getId(), pack);
+    /**
+     * Moves this folder's packs to their places in the selection: below their anchors, or at the top.
+     *
+     * @param available ids of every pack the repository knows, selected or not
+     */
+    public List<Pack> reorder(List<Pack> selected, Collection<String> available) {
+        Set<String> missing = new LinkedHashSet<>();
+        List<Pack> result = placement.apply(selected, Pack::getId, missing::add);
+        // Vanilla also rebuilds partial selections (e.g. while a world loads), so an anchor that exists but isn't
+        // selected right now is normal. Only an anchor no pack has is a mistake in the order file.
+        Set<String> unknown = new LinkedHashSet<>();
+        for (String anchor : missing) {
+            if (available.contains(anchor)) {
+                PackFinder.LOGGER.debug("[PackFinder] {}: anchor {} is not selected in this rebuild", orderFile, anchor);
             } else {
-                result.add(pack);
+                unknown.add(anchor);
             }
         }
-        for (String id : ordered) {
-            Pack pack = own.get(id);
-            if (pack != null) {
-                result.add(pack);
+        if (!unknown.equals(reportedMissing)) {
+            reportedMissing = Set.copyOf(unknown);
+            for (String anchor : unknown) {
+                PackFinder.LOGGER.warn("[PackFinder] {} anchors on {}, which is not a pack; the packs listed before it"
+                                + " load below the next anchor instead. Available packs: {}", orderFile, anchor,
+                        String.join(", ", available.stream().filter(id -> !placement.ownIds().contains(id)).sorted()
+                                .toList()));
             }
         }
         return result;
