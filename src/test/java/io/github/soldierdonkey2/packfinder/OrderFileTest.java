@@ -1,6 +1,7 @@
 package io.github.soldierdonkey2.packfinder;
 
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.StringReader;
 import java.util.List;
@@ -64,5 +65,16 @@ class OrderFileTest {
         assertFalse(parse("{}").logOrder());
         assertTrue(parse("{\"logOrder\": true}").logOrder());
         assertThrows(RuntimeException.class, () -> parse("{\"logOrder\": [true]}"));
+    }
+
+    @Test
+    void filterRulesOfEveryMatchingEntryApply() {
+        OrderFile order = OrderFile.parse(new StringReader(
+                "{\"filter\": {\"Fresh*.zip\": [\"a/**\"], \"FreshA.zip\": [\"b.png\"]}}"));
+        PackFilter filter = order.filterFor("FreshA.zip");
+        assertTrue(filter.hides("a/x/y"));
+        assertTrue(filter.hides("b.png"));
+        assertFalse(filter.hides("c.png"));
+        assertNull(order.filterFor("Other.zip"));
     }
 }

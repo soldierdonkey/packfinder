@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 /**
  * Every pack in one folder, except those the order file excludes, as required packs placed by the order file
- * ({@link Placement}).
+ * ({@link Placement}), without the files its {@code filter} hides ({@link FilteredPackResources}).
  */
 public class FolderPacks implements RepositorySource {
     private final Path folder;
@@ -62,7 +62,13 @@ public class FolderPacks implements RepositorySource {
                     skipped.add(name);
                     return;
                 }
-                Pack pack = Pack.readMetaAndCreate(idPrefix + name, Component.literal(name), true, resources, type,
+                PackFilter filter = order.filterFor(name);
+                Pack.ResourcesSupplier supplier = resources;
+                if (filter != null) {
+                    supplier = id -> new FilteredPackResources(resources.open(id), filter);
+                    PackFinder.LOGGER.info("[PackFinder] Filtering {} with {} rules", name, filter.size());
+                }
+                Pack pack = Pack.readMetaAndCreate(idPrefix + name, Component.literal(name), true, supplier, type,
                         Pack.Position.TOP, PackSource.DEFAULT);
                 if (pack != null) {
                     found.put(name, pack);
@@ -72,6 +78,12 @@ public class FolderPacks implements RepositorySource {
             });
         } catch (IOException e) {
             PackFinder.LOGGER.error("[PackFinder] Can't list {}", folder, e);
+        }
+
+        for (String entry : order.filter().keySet()) {
+            if (found.keySet().stream().noneMatch(name -> Glob.matches(entry, name))) {
+                PackFinder.LOGGER.warn("[PackFinder] {} filters {}, which matches no pack in {}", orderFile, entry, folder);
+            }
         }
 
         Map<String, String> ids = new TreeMap<>();

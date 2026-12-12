@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 - Filters
+
+Minecraft 1.20.1, Forge 47+.
+
+### Added
+- `filter` in the order files: hide files inside resource packs and datapacks without editing them. It maps pack names (wildcards allowed) to paths inside the pack, where `*` stays in one folder and `**` crosses folders. The game then takes those files from the packs below.
+- A warning when a `filter` entry matches no pack.
+
 ## 1.3.0 - Wildcards, order log, Paxi
 
 Minecraft 1.20.1, Forge 47+.

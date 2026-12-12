@@ -42,6 +42,19 @@ To leave a pack alone, list its file or folder name (wildcards allowed) under `e
 
 An excluded resource pack is still offered by the game's Resource Packs screen, switched off, as it would be without PackFinder. An excluded datapack doesn't load. A name that is in both `loadOrder` and `exclude` stays excluded, with a warning.
 
+To hide some of a pack's files without editing it, add `filter`. It maps a file or folder name of a pack (wildcards allowed) to paths inside that pack:
+
+```json
+{
+  "filter": {
+    "FreshAnimations_*.zip": ["assets/minecraft/optifine/cem/spider*"],
+    "SomeDatapack.zip": ["data/somepack/recipes/**"]
+  }
+}
+```
+
+The game acts as if the pack didn't have those files, so it takes them from the packs below, or from vanilla or the mod. In a path, `*` and `?` stay within one folder, `**` crosses folders, and `**/` also matches no folder at all. Only whole files can be hidden, not entries inside them, and `pack.mcmeta` is never hidden. A texture's animation file is separate, so hide `name.png*` to drop both. `filter` only applies to packs PackFinder loads, not to excluded ones. This differs from the `filter` section of `pack.mcmeta`, which hides files of the packs below.
+
 PackFinder works alongside Paxi, so packs can move from Paxi's folders one at a time; anchors can name Paxi's packs.
 
 ## For developers
