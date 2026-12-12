@@ -33,6 +33,10 @@ public class FolderPacks implements RepositorySource {
     private Placement placement = Placement.parse(List.of(), Map.of(), message -> { });
     /** Anchors last reported as unknown, so each change is logged once rather than on every rebuild. */
     private Set<String> reportedMissing = Set.of();
+    /** Whether the order file asks for {@code logOrder}, as of the last {@link #loadPacks}. */
+    private boolean logOrder;
+    /** The selection last logged for {@code logOrder}, so an unchanged order isn't logged again. */
+    private List<String> loggedOrder = List.of();
 
     FolderPacks(Path folder, Path orderFile, PackType type, String idPrefix) {
         this.folder = folder;
@@ -54,7 +58,7 @@ public class FolderPacks implements RepositorySource {
             FolderRepositorySource.discoverPacks(folder, false, (path, resources) -> {
                 String name = path.getFileName().toString();
                 // Left to whatever else reads the folder: vanilla offers an excluded resource pack as an optional pack.
-                if (order.exclude().contains(name)) {
+                if (order.excludes(name)) {
                     skipped.add(name);
                     return;
                 }
@@ -72,10 +76,14 @@ public class FolderPacks implements RepositorySource {
 
         Map<String, String> ids = new TreeMap<>();
         found.forEach((name, pack) -> ids.put(name, pack.getId()));
-        List<String> entries = order.loadOrder().stream().filter(entry -> !order.exclude().contains(entry)).toList();
+        List<String> entries = order.loadOrder().stream()
+                .filter(entry -> entry.startsWith(Placement.ANCHOR) || Glob.isPattern(entry) || !order.excludes(entry))
+                .toList();
         placement = Placement.parse(entries, ids,
                 problem -> PackFinder.LOGGER.warn("[PackFinder] {} {} in {}", orderFile, problem, folder));
         reportedMissing = Set.of();
+        logOrder = order.logOrder();
+        loggedOrder = List.of();
         found.values().forEach(consumer);
         PackFinder.LOGGER.info("[PackFinder] Found {} packs in {}{}", found.size(), folder,
                 skipped.isEmpty() ? "" : "; excluded: " + String.join(", ", skipped));
@@ -120,6 +128,26 @@ public class FolderPacks implements RepositorySource {
                                 .toList()));
             }
         }
+        if (logOrder) {
+            logSelection(result, available);
+        }
         return result;
+    }
+
+    /** Logs the selection, one pack per line, lowest priority first, then the packs available but not selected. */
+    private void logSelection(List<Pack> result, Collection<String> available) {
+        List<String> ids = result.stream().map(Pack::getId).toList();
+        if (ids.equals(loggedOrder)) {
+            return;
+        }
+        loggedOrder = ids;
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            text.append(String.format("%n  %3d %s%s", i + 1, id, placement.ownIds().contains(id) ? "  (packfinder)" : ""));
+        }
+        List<String> unselected = available.stream().filter(id -> !ids.contains(id)).sorted().toList();
+        PackFinder.LOGGER.info("[PackFinder] {} order, lowest priority first:{}{}", folder.getFileName(), text,
+                unselected.isEmpty() ? "" : String.format("%n  available, not selected: %s", String.join(", ", unselected)));
     }
 }

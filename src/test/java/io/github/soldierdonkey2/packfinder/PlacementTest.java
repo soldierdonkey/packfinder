@@ -115,4 +115,25 @@ class PlacementTest {
         assertEquals(List.of("a", "b", "mod:x"),
                 arrange(List.of("a", "@mod:x", "b", "@mod:x"), own("a", "b"), List.of("mod:x", "b", "a")));
     }
+
+    @Test
+    void patternListsTheOtherMatchingPacksAlphabeticallyAtItsPlace() {
+        // ex_b and ex_a are named, so the pattern only takes ex_c.
+        assertEquals(List.of("vanilla", "ex_b", "ex_c", "fabric", "a", "ex_a"),
+                arrange(List.of("ex_b", "ex_*", "@fabric", "ex_a"), own("a", "ex_a", "ex_b", "ex_c"),
+                        List.of("ex_a", "vanilla", "a", "ex_b", "fabric", "ex_c")));
+    }
+
+    @Test
+    void patternMatchingNothingWarns() {
+        List<String> warnings = new ArrayList<>();
+        arrange(List.of("zz_*"), own("a"), List.of("a"), warnings, new ArrayList<>());
+        assertEquals(1, warnings.size(), warnings.toString());
+    }
+
+    @Test
+    void earlierPatternsWinOverLaterOnes() {
+        assertEquals(List.of("ex_a", "ex_b", "mod:x", "a"),
+                arrange(List.of("ex_*", "@mod:x", "*"), own("a", "ex_a", "ex_b"), List.of("a", "mod:x", "ex_b", "ex_a")));
+    }
 }

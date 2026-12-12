@@ -37,13 +37,22 @@ final class Placement {
     /**
      * Parses order-file entries.
      *
-     * @param entries the {@code loadOrder} entries, lowest priority first
+     * @param entries the {@code loadOrder} entries, lowest priority first. An entry with {@code *} or {@code ?} matches every
+     *                own pack name ({@link Glob}) that no plain entry names and no earlier pattern matched, in
+     *                {@code own}'s order; anchors are exact ids
      * @param own     every pack found in the folder, file or folder name to pack id, iterating in the order unlisted packs load
      * @param warn    receives one message per entry that is ignored
      */
     static Placement parse(List<String> entries, Map<String, String> own, Consumer<String> warn) {
         Set<String> ownPackIds = new HashSet<>(own.values());
         Set<String> listed = new HashSet<>();
+        // A plain name wins over any pattern, wherever each is listed.
+        Set<String> named = new HashSet<>();
+        for (String entry : entries) {
+            if (!entry.startsWith(ANCHOR) && !Glob.isPattern(entry)) {
+                named.add(entry);
+            }
+        }
         List<Group> groups = new ArrayList<>();
         List<String> pending = new ArrayList<>();
         for (String entry : entries) {
@@ -54,6 +63,19 @@ final class Placement {
                 } else {
                     groups.add(new Group(anchor, List.copyOf(pending)));
                     pending.clear();
+                }
+            } else if (Glob.isPattern(entry)) {
+                boolean any = false;
+                for (Map.Entry<String, String> pack : own.entrySet()) {
+                    if (Glob.matches(entry, pack.getKey())) {
+                        any = true;
+                        if (!named.contains(pack.getKey()) && listed.add(pack.getKey())) {
+                            pending.add(pack.getValue());
+                        }
+                    }
+                }
+                if (!any) {
+                    warn.accept("lists " + entry + ", which matches no pack");
                 }
             } else if (!own.containsKey(entry)) {
                 warn.accept("lists " + entry + ", which is not a pack");

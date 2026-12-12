@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 - Wildcards, order log, Paxi
+
+Minecraft 1.20.1, Forge 47+.
+
+### Added
+- Wildcards (`*`, `?`) in `loadOrder` and `exclude` entries, for zips whose names change with each update. An exact name wins over a pattern.
+- `"logOrder": true` in an order file logs the resulting order with every pack's ID whenever it changes.
+
+### Fixed
+- The order is now applied with Paxi installed too. Paxi replaced the pack-selection step that PackFinder hooked into, so PackFinder's order was skipped; PackFinder now orders the selection after it is set.
+
 ## 1.2.0 - Exclude
 
 Minecraft 1.20.1, Forge 47+.

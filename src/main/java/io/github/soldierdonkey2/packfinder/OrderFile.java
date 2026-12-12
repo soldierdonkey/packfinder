@@ -12,11 +12,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One order file ({@code config/packfinder/*_order.json}): {@code loadOrder}, the entries {@link Placement} reads, and
- * {@code exclude}, file or folder names packfinder leaves alone. Both keys are optional.
+ * One order file ({@code config/packfinder/*_order.json}): {@code loadOrder}, the entries {@link Placement} reads,
+ * {@code exclude}, file or folder names (or {@link Glob} patterns) packfinder leaves alone, and {@code logOrder}, whether
+ * to log the resulting order. All keys are optional.
  */
-record OrderFile(List<String> loadOrder, Set<String> exclude) {
-    static final OrderFile EMPTY = new OrderFile(List.of(), Set.of());
+record OrderFile(List<String> loadOrder, Set<String> exclude, boolean logOrder) {
+    static final OrderFile EMPTY = new OrderFile(List.of(), Set.of(), false);
 
     OrderFile {
         loadOrder = List.copyOf(loadOrder);
@@ -30,7 +31,8 @@ record OrderFile(List<String> loadOrder, Set<String> exclude) {
      */
     static OrderFile parse(Reader reader) {
         JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-        return new OrderFile(strings(json, "loadOrder"), new LinkedHashSet<>(strings(json, "exclude")));
+        boolean log = json.has("logOrder") && json.getAsJsonPrimitive("logOrder").getAsBoolean();
+        return new OrderFile(strings(json, "loadOrder"), new LinkedHashSet<>(strings(json, "exclude")), log);
     }
 
     private static List<String> strings(JsonObject json, String key) {
@@ -45,8 +47,19 @@ record OrderFile(List<String> loadOrder, Set<String> exclude) {
         return values;
     }
 
-    /** The {@code loadOrder} entries that name an excluded file; they are skipped. */
+    /** Whether {@code name} matches an {@code exclude} entry. */
+    boolean excludes(String name) {
+        for (String entry : exclude) {
+            if (Glob.matches(entry, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The plain {@code loadOrder} names that {@code exclude} matches; they stay excluded. */
     List<String> excludedButListed() {
-        return loadOrder.stream().filter(exclude::contains).distinct().toList();
+        return loadOrder.stream().filter(entry -> !entry.startsWith(Placement.ANCHOR) && !Glob.isPattern(entry))
+                .filter(this::excludes).distinct().toList();
     }
 }

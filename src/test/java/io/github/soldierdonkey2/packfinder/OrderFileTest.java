@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrderFileTest {
     private static OrderFile parse(String json) {
@@ -47,5 +49,20 @@ class OrderFileTest {
         assertThrows(RuntimeException.class, () -> parse("[\"a\"]"));
         assertThrows(RuntimeException.class, () -> parse("{\"exclude\": \"x\"}"));
         assertThrows(RuntimeException.class, () -> parse("{\"loadOrder\": [{\"a\": 1}]}"));
+    }
+
+    @Test
+    void excludeTakesPatterns() {
+        OrderFile file = parse("{\"loadOrder\": [\"Quark Programmer Art.zip\", \"a\"], \"exclude\": [\"Quark *.zip\"]}");
+        assertTrue(file.excludes("Quark Programmer Art.zip"));
+        assertFalse(file.excludes("a"));
+        assertEquals(List.of("Quark Programmer Art.zip"), file.excludedButListed());
+    }
+
+    @Test
+    void logOrderDefaultsToOff() {
+        assertFalse(parse("{}").logOrder());
+        assertTrue(parse("{\"logOrder\": true}").logOrder());
+        assertThrows(RuntimeException.class, () -> parse("{\"logOrder\": [true]}"));
     }
 }
