@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - Exclude
+
+Minecraft 1.20.1, Forge 47+.
+
+### Added
+- `exclude` in the order files: file or folder names PackFinder leaves alone. Excluded resource packs stay optional in the Resource Packs screen; excluded datapacks don't load. For packs that mods write into `resourcepacks/` at launch.
+
+### Changed
+- An order file may leave out `loadOrder` (for example one with only `exclude`).
+
 ## 1.1.0 - Anchors
 
 Minecraft 1.20.1, Forge 47+.

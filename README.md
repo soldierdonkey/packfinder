@@ -32,6 +32,14 @@ By default every pack from these folders loads above all other packs (vanilla, m
 
 Here `low.zip` loads just below the `mod:somemod` pack, `mid` just below `fabric`, and `top.zip` above everything. Datapack IDs are what `/datapack list` prints, without the `(built-in)` or `(world)` note. If an anchor names no pack, the log warns and lists the available IDs, and the packs before it move on to the next anchor. That's also the way to find resource pack IDs.
 
+To leave a pack alone, list its file or folder name under `exclude`. Use it for packs that another mod writes into the folder at launch:
+
+```json
+{ "loadOrder": ["low.zip"], "exclude": ["Quark Programmer Art.zip"] }
+```
+
+An excluded resource pack is still offered by the game's Resource Packs screen, switched off, as it would be without PackFinder. An excluded datapack doesn't load. A name that is in both `loadOrder` and `exclude` stays excluded, with a warning.
+
 PackFinder can't order packs while Paxi is installed: Paxi takes over the same step of pack loading.
 
 ## For developers

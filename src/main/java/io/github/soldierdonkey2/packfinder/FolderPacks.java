@@ -1,7 +1,5 @@
 package io.github.soldierdonkey2.packfinder;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.FolderRepositorySource;
@@ -22,7 +20,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
-/** Every pack in one folder, as required packs placed by the folder's order file ({@link Placement}). */
+/**
+ * Every pack in one folder, except those the order file excludes, as required packs placed by the order file
+ * ({@link Placement}).
+ */
 public class FolderPacks implements RepositorySource {
     private final Path folder;
     private final Path orderFile;
@@ -42,11 +43,21 @@ public class FolderPacks implements RepositorySource {
 
     @Override
     public void loadPacks(Consumer<Pack> consumer) {
+        OrderFile order = readOrder();
+        for (String name : order.excludedButListed()) {
+            PackFinder.LOGGER.warn("[PackFinder] {} lists {} in loadOrder and exclude; it stays excluded", orderFile, name);
+        }
         Map<String, Pack> found = new TreeMap<>();
+        List<String> skipped = new ArrayList<>();
         try {
             Files.createDirectories(folder);
             FolderRepositorySource.discoverPacks(folder, false, (path, resources) -> {
                 String name = path.getFileName().toString();
+                // Left to whatever else reads the folder: vanilla offers an excluded resource pack as an optional pack.
+                if (order.exclude().contains(name)) {
+                    skipped.add(name);
+                    return;
+                }
                 Pack pack = Pack.readMetaAndCreate(idPrefix + name, Component.literal(name), true, resources, type,
                         Pack.Position.TOP, PackSource.DEFAULT);
                 if (pack != null) {
@@ -61,26 +72,24 @@ public class FolderPacks implements RepositorySource {
 
         Map<String, String> ids = new TreeMap<>();
         found.forEach((name, pack) -> ids.put(name, pack.getId()));
-        placement = Placement.parse(readOrder(), ids,
+        List<String> entries = order.loadOrder().stream().filter(entry -> !order.exclude().contains(entry)).toList();
+        placement = Placement.parse(entries, ids,
                 problem -> PackFinder.LOGGER.warn("[PackFinder] {} {} in {}", orderFile, problem, folder));
         reportedMissing = Set.of();
         found.values().forEach(consumer);
-        PackFinder.LOGGER.info("[PackFinder] Found {} packs in {}", found.size(), folder);
+        PackFinder.LOGGER.info("[PackFinder] Found {} packs in {}{}", found.size(), folder,
+                skipped.isEmpty() ? "" : "; excluded: " + String.join(", ", skipped));
     }
 
-    private List<String> readOrder() {
+    private OrderFile readOrder() {
         if (!Files.isRegularFile(orderFile)) {
-            return List.of();
+            return OrderFile.EMPTY;
         }
         try (Reader reader = Files.newBufferedReader(orderFile)) {
-            List<String> names = new ArrayList<>();
-            for (JsonElement name : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("loadOrder")) {
-                names.add(name.getAsString());
-            }
-            return names;
+            return OrderFile.parse(reader);
         } catch (IOException | RuntimeException e) {
-            PackFinder.LOGGER.error("[PackFinder] Can't read {}; loading alphabetically", orderFile, e);
-            return List.of();
+            PackFinder.LOGGER.error("[PackFinder] Can't read {}; loading every pack alphabetically", orderFile, e);
+            return OrderFile.EMPTY;
         }
     }
 
